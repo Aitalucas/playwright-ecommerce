@@ -21,7 +21,13 @@ export class LoginPage {
    * Navigates to the login/signup page (baseURL: https://automationexercise.com)
    */
   async visit(): Promise<void> {
-    await this.page.goto('/login');
+    // Block the site's ads (Google Ads / vignette): they can cover or replace the page and stall loading
+    await this.page.route(
+      /googlesyndication|doubleclick|googleadservices|adservice|pagead|google_vignette/,
+      (route) => route.abort(),
+    );
+    // 'domcontentloaded' avoids waiting for third-party scripts to finish loading
+    await this.page.goto('/login', { waitUntil: 'domcontentloaded' });
   }
 
   /**
