@@ -1,5 +1,7 @@
 # Playwright E-commerce Test Automation
 
+[![Playwright Tests](https://github.com/Aitalucas/playwright-ecommerce/actions/workflows/playwright.yml/badge.svg)](https://github.com/Aitalucas/playwright-ecommerce/actions/workflows/playwright.yml)
+
 End-to-end tests written with **Playwright** and **TypeScript** against [Automation Exercise](https://automationexercise.com/), a public website for automation practice. This is a personal portfolio project.
 
 ## What is covered
@@ -8,7 +10,7 @@ End-to-end tests written with **Playwright** and **TypeScript** against [Automat
 | --- | --- |
 | `tests/auth/global.setup.ts` | Logs in (or signs up if the login is rejected) and saves the session to `.auth/user.json` |
 | `tests/e2e/catalog.spec.ts` | Adds a product to the cart as a logged-in user and checks that it appears in the cart |
-| `tests/e2e/checkout.spec.ts` | Goes through checkout, mocks an HTTP 500 on the payment request and checks that the order is not confirmed |
+| `tests/e2e/checkout.spec.ts` | Mocks an HTTP 500 on payment and checks the order is not confirmed; double-clicks Pay during a slow response (known bug: two requests are sent) |
 | `tests/api/payment-idempotency.spec.ts` | Sends the same payment request twice straight to the backend and checks that only one order is confirmed (known bug: both are) |
 
 ## Techniques used
@@ -18,6 +20,8 @@ End-to-end tests written with **Playwright** and **TypeScript** against [Automat
 - **Page Object Model:** `LoginPage` and `SignupPage` are used by the authentication setup.
 - **Network interception:** `page.route` mocks the payment error and blocks ad requests in the checkout test.
 - **API tests:** a throwaway account is created and deleted through the site's API, and the payment endpoint is hit directly with `APIRequestContext`, without the UI.
+- **Failure diagnostics:** traces and screenshots are kept for failed tests, and failures are retried (twice in CI, once locally).
+- **Known bugs as tests:** `test.fail` documents the double-submit and idempotency bugs, so the run flags it if the site fixes them.
 - **CI with sharding:** GitHub Actions splits the run into 3 parallel shards and merges the blob reports into one HTML report.
 
 Tests run on Chromium (Desktop Chrome).
@@ -41,7 +45,7 @@ playwright.config.ts               Projects, base URL and reporters
 
 ## Running locally
 
-Requirements: [Node.js](https://nodejs.org) 20 or later.
+Requirements: [Node.js](https://nodejs.org) 22 or later.
 
 ```bash
 git clone https://github.com/Aitalucas/playwright-ecommerce.git
@@ -80,7 +84,6 @@ The workflow runs on pushes and pull requests to `main` or `master`.
 - Tests for invalid login, product search and removing items from the cart
 - Use `CartPage` in the cart and checkout tests
 - More API tests (products, search, account details)
-- Screenshots and traces on failure
 
 ## Author
 

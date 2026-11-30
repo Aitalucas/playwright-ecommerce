@@ -1,4 +1,4 @@
-name: Playwright Enterprise CI
+name: Playwright Tests
 on:
   push:
     branches: [ main, master ]
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Define o total de shards (3 containers paralelos) e o índice de cada um
+        # Total number of shards (3 parallel jobs) and the index of each one
         shardIndex: [1, 2, 3]
         shardTotal: [3]
 
@@ -24,17 +24,17 @@ jobs:
     - name: Setup Node.js
       uses: actions/setup-node@v4
       with:
-        node-version: 20
+        node-version: 22
         cache: 'npm'
 
     - name: Install dependencies
       run: npm ci
 
     - name: Install Playwright Browsers
-      run: npx playwright install --with-deps
+      run: npx playwright install --with-deps chromium
 
     - name: Run Playwright tests (Shard ${{ matrix.shardIndex }})
-      # O segredo do sharding está nestes dois argumentos passados via CLI
+      # --shard splits the test suite across the parallel jobs
       run: npx playwright test --shard=${{ matrix.shardIndex }}/${{ matrix.shardTotal }} --reporter=blob
       env:
         CI: true
@@ -51,7 +51,7 @@ jobs:
 
   merge-reports:
     name: Merge and Publish Reports
-    # Este job só roda depois que todos os shards terminarem (com sucesso ou falha)
+    # Runs after all shards finish, whether they pass or fail
     if: always()
     needs: test
     runs-on: ubuntu-latest
@@ -62,7 +62,7 @@ jobs:
     - name: Setup Node.js
       uses: actions/setup-node@v4
       with:
-        node-version: 20
+        node-version: 22
         cache: 'npm'
 
     - name: Install dependencies
