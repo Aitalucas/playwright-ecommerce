@@ -9,6 +9,7 @@ End-to-end tests written with **Playwright** and **TypeScript** against [Automat
 | `tests/auth/global.setup.ts` | Logs in (or signs up if the login is rejected) and saves the session to `.auth/user.json` |
 | `tests/e2e/catalog.spec.ts` | Adds a product to the cart as a logged-in user and checks that it appears in the cart |
 | `tests/e2e/checkout.spec.ts` | Goes through checkout, mocks an HTTP 500 on the payment request and checks that the order is not confirmed |
+| `tests/api/payment-idempotency.spec.ts` | Sends the same payment request twice straight to the backend and checks that only one order is confirmed (known bug: both are) |
 
 ## Techniques used
 
@@ -16,6 +17,7 @@ End-to-end tests written with **Playwright** and **TypeScript** against [Automat
 - **Custom fixture:** `authenticatedPage` opens an isolated browser context with the saved session and closes it after the test.
 - **Page Object Model:** `LoginPage` and `SignupPage` are used by the authentication setup.
 - **Network interception:** `page.route` mocks the payment error and blocks ad requests in the checkout test.
+- **API tests:** a throwaway account is created and deleted through the site's API, and the payment endpoint is hit directly with `APIRequestContext`, without the UI.
 - **CI with sharding:** GitHub Actions splits the run into 3 parallel shards and merges the blob reports into one HTML report.
 
 Tests run on Chromium (Desktop Chrome).
@@ -33,6 +35,7 @@ tests/
   auth/global.setup.ts             Authentication setup
   e2e/catalog.spec.ts              Add to cart
   e2e/checkout.spec.ts             Payment error handling
+  api/payment-idempotency.spec.ts  Duplicate payment requests
 playwright.config.ts               Projects, base URL and reporters
 ```
 
@@ -76,7 +79,7 @@ The workflow runs on pushes and pull requests to `main` or `master`.
 
 - Tests for invalid login, product search and removing items from the cart
 - Use `CartPage` in the cart and checkout tests
-- API tests with Playwright's `request` fixture
+- More API tests (products, search, account details)
 - Screenshots and traces on failure
 
 ## Author
