@@ -1,5 +1,6 @@
 // Import the custom 'test' fixture instead of the native Playwright one
 import { test, expect } from '../../fixtures/basePage';
+import { CartPage } from '../../page-objects/CartPage';
 
 test.describe('E-Commerce Catalog - Authenticated Features', () => {
 
@@ -20,6 +21,23 @@ test.describe('E-Commerce Catalog - Authenticated Features', () => {
     // Open the cart and confirm the product is there
     await authenticatedPage.getByRole('link', { name: 'View Cart' }).click();
     await expect(authenticatedPage).toHaveURL(/\/view_cart/);
-    await expect(authenticatedPage.getByRole('link', { name: 'Blue Top' })).toBeVisible();
+    const cartPage = new CartPage(authenticatedPage);
+    await expect(cartPage.getCartItemByName('Blue Top')).toBeVisible();
+  });
+
+  test('should allow authenticated user to remove a product from the cart', async ({ authenticatedPage }) => {
+    // Uses a different product from the other tests: they share the same account and may run in parallel
+    await authenticatedPage.goto('/product_details/2');
+    await expect(authenticatedPage.getByRole('heading', { name: 'Men Tshirt' })).toBeVisible();
+
+    await authenticatedPage.getByRole('button', { name: 'Add to cart' }).click();
+    await expect(authenticatedPage.getByText('Added!')).toBeVisible();
+
+    const cartPage = new CartPage(authenticatedPage);
+    await cartPage.visit();
+    await expect(cartPage.getCartItemByName('Men Tshirt')).toBeVisible();
+
+    await cartPage.removeItemFromCart('Men Tshirt');
+    await expect(cartPage.getCartItemByName('Men Tshirt')).toHaveCount(0);
   });
 });

@@ -1,6 +1,7 @@
 // Imports the custom fixture that already opens the browser logged in
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../fixtures/basePage';
+import { CartPage } from '../../page-objects/CartPage';
 
 // Blocks ads, builds the cart and fills in the payment form (stops before clicking Pay)
 async function goToFilledPaymentForm(page: Page): Promise<void> {
@@ -18,7 +19,7 @@ async function goToFilledPaymentForm(page: Page): Promise<void> {
   await page.getByRole('link', { name: 'View Cart' }).click();
   await expect(page).toHaveURL(/\/view_cart/);
 
-  await page.getByText('Proceed To Checkout').click();
+  await new CartPage(page).proceedToCheckout();
   await expect(page).toHaveURL(/\/checkout/);
 
   await page.locator('textarea[name="message"]').fill('Resiliency test order');
