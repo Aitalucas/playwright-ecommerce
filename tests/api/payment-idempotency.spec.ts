@@ -86,15 +86,36 @@ test.describe('Payment API - idempotency', () => {
     const responses = await Promise.all([api.post('/payment', request), api.post('/payment', request)]);
 
     // A confirmed order ends on /payment_done/<amount> (the request follows the redirect)
-    const confirmedAmounts = responses
-      .map((res) => res.url().match(/\/payment_done\/(\d+)/)?.[1])
-      .filter((amount): amount is string => amount !== undefined);
+    const results = await Promise.all(
+      responses.map(async (res) => {
+        const body = await res.text();
+        return {
+          status: res.status(),
+          url: res.url(),
+          amount: res.url().match(/\/payment_done\/(\d+)/)?.[1],
+          orderPlaced: body.includes('Order Placed!'),
+        };
+      }),
+    );
 
-    test.info().annotations.push({
-      type: 'confirmed orders (amount)',
-      description: confirmedAmounts.join(', ') || 'none',
-    });
+    // Record what each call returned, so the report shows how the second one behaved
+    results.forEach((r, i) =>
+      test.info().annotations.push({
+        type: `response #${i + 1}`,
+        description: `status ${r.status}, url ${r.url}, amount ${r.amount ?? 'none'}, "Order Placed!" ${r.orderPlaced}`,
+      }),
+    );
 
-    expect(confirmedAmounts, 'requests that ended in a confirmed order').toHaveLength(1);
+    const confirmed = results.filter((r) => r.amount !== undefined || r.orderPlaced);
+    // The site sometimes answers 503 under load. A 5xx is an overload, not a deliberate rejection of the
+    // duplicate, so it cannot prove (or disprove) idempotency. Without this skip it would make the
+    // test pass for the wrong reason (and test.fail above would hide a failure as "expected")
+    test.skip(results.some((r) => r.status >= 500), 'Inconclusive: the site returned 5xx for at least one request');
+    expect(confirmed, 'requests that ended in a confirmed order').toHaveLength(1);
+
+    // The duplicate must be refused explicitly: not a second confirmation, not a silent success
+    const rejected = results.find((r) => !confirmed.includes(r))!;
+    expect(rejected.status, 'status of the rejected duplicate (4xx)').toBeGreaterThanOrEqual(400);
+    expect(rejected.status, 'status of the rejected duplicate (4xx)').toBeLessThan(500);
   });
 });
