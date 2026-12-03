@@ -26,7 +26,7 @@ test.describe('E-Commerce Catalog - Authenticated Features', () => {
   });
 
   test('should allow authenticated user to remove a product from the cart', async ({ authenticatedPage }) => {
-    // Uses a different product from the other tests: they share the same account and may run in parallel
+    // The cart starts empty (see authenticatedPage), so this test adds the product it removes
     await authenticatedPage.goto('/product_details/2');
     await expect(authenticatedPage.getByRole('heading', { name: 'Men Tshirt' })).toBeVisible();
 

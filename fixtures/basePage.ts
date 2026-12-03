@@ -1,30 +1,53 @@
 import { test as base, Page } from '@playwright/test';
-import path from 'path';
+import { createThrowawayAccount, emptyCart, type ThrowawayAccount } from './account';
 
-// 1. Define the type for your custom fixture
-type MyFixtures = {
+// 1. Define the types for your custom fixtures
+type TestFixtures = {
   authenticatedPage: Page;
 };
 
+type WorkerFixtures = {
+  workerAccount: ThrowawayAccount;
+};
+
 // 2. Extend Playwright's base `test` object
-export const test = base.extend<MyFixtures>({
-  authenticatedPage: async ({ browser }, use) => {
-    // Path to the storage state file (cookies/session tokens) saved by the global setup
-    const authFile = path.resolve(__dirname, '../.auth/user.json');
+export const test = base.extend<TestFixtures, WorkerFixtures>({
+  // One account per worker: parallel workers never share a cart. Tests of the same worker run
+  // one after the other and reuse it. The account is deleted when the worker shuts down.
+  workerAccount: [
+    async ({ playwright }, use, workerInfo) => {
+      const account = await createThrowawayAccount(
+        playwright.request,
+        workerInfo.project.use.baseURL!,
+        'Worker Tester',
+      );
+      await use(account);
+      await account.remove();
+    },
+    { scope: 'worker', timeout: 90_000 },
+  ],
 
-    // Create an isolated browser context pre-loaded with the authenticated state
-    const context = await browser.newContext({
-      storageState: authFile,
-    });
+  authenticatedPage: [
+    async ({ browser, workerAccount }, use) => {
+      // Every test starts from an empty cart, even if the previous one failed halfway
+      await emptyCart(workerAccount);
 
-    const page = await context.newPage();
+      // Create an isolated browser context with the session of the worker's account
+      const context = await browser.newContext({
+        storageState: await workerAccount.api.storageState(),
+      });
 
-    // Hand the already-authenticated page over to the test
-    await use(page);
+      const page = await context.newPage();
 
-    // Teardown: close the context once the test finishes
-    await context.close();
-  },
+      // Hand the already-authenticated page over to the test
+      await use(page);
+
+      // Teardown: close the context once the test finishes
+      await context.close();
+    },
+    // Own timeout, so a slow cleanup does not eat the test's time
+    { timeout: 60_000 },
+  ],
 });
 
 // Re-export Playwright's native `expect` so tests only need a single import
